@@ -1,0 +1,60 @@
+version: "3.9"
+
+services:
+
+  db-docker:
+    image: postgres:16
+    container_name: db-docker
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: asd123*
+      POSTGRES_DB: orderTracking
+    ports:
+      - "5890:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orderTracking"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  back-docker:
+    container_name: back-docker
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5174:8080"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=db-docker;Port=5432;Database=orderTracking;Username=postgres;Password=asd123*
+      - ASPNETCORE_ENVIRONMENT=Development
+    depends_on:
+      db-docker:
+        condition: service_healthy 
+    networks:
+      - app-network
+
+  front-docker:
+    container_name: front-docker
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - back-docker
+    networks:
+      - app-network
+
+volumes:
+  postgres_data:
+
+networks:
+  app-network:
+    driver: bridge
